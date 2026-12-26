@@ -23,13 +23,35 @@ def usable(issue):
 
 def github():
     since = (dt.date.today()-dt.timedelta(days=30)).isoformat()
-    query = "is:issue is:open no:assignee comments:<6 created:>"+since+" bounty in:title,body -label:security"
-    data = fetch("https://api.github.com/search/issues?per_page=100&sort=created&q="+urllib.parse.quote(query))
+    common = "is:issue is:open no:assignee comments:<6 created:>"+since+" -label:security -repo:zhangjiayang6835-cyber/bounty-plaza -repo:digitopia376-sketch/bounty-board -repo:Bx1-dev/bounty-board"
+    hits = {}
+    for phrase in (" bounty in:title", " label:bounty", " USDC in:title,body documentation"):
+        url = "https://api.github.com/search/issues?per_page=100&sort=created&q="
+        data = fetch(url+urllib.parse.quote(common+phrase))
+        hits.update({item["html_url"]:item for item in data["items"]})
     rows = []
-    for item in data["items"]:
-        if usable(item) and not re.search("(?i)bounty-board|bounty-plaza|bounty-bot|bountyscout|bounty-watch",item["html_url"]):
-            rows.append((item["title"],item["html_url"]))
-    return f'{len(data["items"])} checked, {len(rows)} possible leads. Verify AI rules, deadline and funding.', rows[:8]
+    seen = set()
+    for item in hits.values():
+        project = item["repository_url"]
+        if project in seen or not usable(item):
+            continue
+        if re.search("(?i)bounty-board|bounty-plaza|bounty-bot|bountyscout|bounty-watch",item["html_url"]):
+            continue
+        if re.search(r"(?i)deposit required|buy tokens|connect your wallet|private key|seed phrase|stake required|fee required|only for students|unpaid|bot.trap|CTF|bounty alert",item["title"]+" "+(item.get("body") or "")):
+            continue
+        rows.append((item["title"],item["html_url"]))
+        seen.add(project)
+    return f"{len(hits)} distinct issues checked, {len(rows)} possible projects. Verify AI rules, deadline and funding.", rows[:8]
+
+def draft(title):
+    """Prepare a private-review outline without making a commitment."""
+    if re.search(r"(?i)docs?|guide|faq|translation|readme",title):
+        return "Compare the source at a pinned revision, check links and examples, and deliver an annotated diff with verification steps."
+    if re.search(r"(?i)csv|json|dataset|data quality|validation",title):
+        return "Use synthetic records, pin expected outputs for blank and duplicate fields, and include a reproducible offline test."
+    if re.search(r"(?i)bug|fix|regression|test|support|feature",title):
+        return "Reproduce on the target revision, isolate a minimal change, and supply a regression test with before and after results."
+    return "Confirm the acceptance criteria and provide a reproducible example with a short limitations note."
 
 def molt():
     page=fetch("https://moltjobs.io/open-jobs",False)
@@ -72,6 +94,8 @@ def report():
             for title,url in items:
                 label=re.sub(r"[^\w .,+:()-]"," ",title[:110])
                 lines.append(f"- [{label}]({url})")
+                if name!="Make.fun desk":
+                    lines.append("  - Draft for review only. Is this still funded and open to AI-assisted work? Proposed approach: "+draft(title))
             passed+=1
         except Exception as exc:
             lines.append("Source unavailable: "+type(exc).__name__+" "+str(getattr(exc,"code","")))
