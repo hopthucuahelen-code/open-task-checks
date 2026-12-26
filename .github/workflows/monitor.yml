@@ -21,6 +21,7 @@ jobs:
       - run: python3 -m unittest test_monitor
       - run: python3 monitor.py
         env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           ETH_PUBLIC: ${{ secrets.ETH_PUBLIC }}
           SOL_PUBLIC: ${{ secrets.SOL_PUBLIC }}
           CHECK_TAG: ${{ secrets.CHECK_TAG }}
