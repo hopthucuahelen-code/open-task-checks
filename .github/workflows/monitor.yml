@@ -1,6 +1,11 @@
 name: Signal monitor
 on:
   workflow_dispatch:
+    inputs:
+      test_delivery:
+        description: Send one test notification
+        type: boolean
+        default: false
   schedule:
     - cron: '38 * * * *'
 permissions:
@@ -19,6 +24,19 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest test_monitor
+      - name: Verify Discord delivery
+        if: github.event_name == 'workflow_dispatch' && inputs.test_delivery
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          python3 - <<'PY'
+          import monitor, sys
+          try:
+              monitor.discord(test=True)
+          except Exception:
+              sys.exit("Discord delivery unconfirmed")
+          print("Discord confirmed delivery")
+          PY
       - run: python3 monitor.py
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
