@@ -1,0 +1,27 @@
+name: Signal monitor
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '38 * * * *'
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: signal-monitor
+  cancel-in-progress: false
+jobs:
+  monitor:
+    if: github.repository == 'hopthucuahelen-code/open-task-checks' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest test_monitor
+      - run: python3 monitor.py
+        env:
+          ETH_PUBLIC: ${{ secrets.ETH_PUBLIC }}
+          SOL_PUBLIC: ${{ secrets.SOL_PUBLIC }}
+          CHECK_TAG: ${{ secrets.CHECK_TAG }}
+          GH_TOKEN: ${{ github.token }}
